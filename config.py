@@ -50,6 +50,10 @@ class Settings(BaseSettings):
     max_tokens: int = 1024
     temperature: float = 0.0
 
+    # --- Gradio ---
+    gradio_server_name: str = "127.0.0.1"
+    gradio_server_port: int = 7860
+
     @field_validator("chroma_path", "log_dir", "extracted_dir", mode="after")
     @classmethod
     def _resolve_path(cls, value: str) -> str:

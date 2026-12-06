@@ -14,6 +14,7 @@ from typing import Any, Dict, Optional
 
 import gradio as gr
 
+from config import settings
 from rag import answer_question
 
 
@@ -112,4 +113,8 @@ with gr.Blocks(title="RAG Demo") as demo:
 
 if __name__ == "__main__":
     demo.queue()
-    demo.launch(server_name="0.0.0.0", server_port=7860, share=False)
+    demo.launch(
+        server_name=settings.gradio_server_name,
+        server_port=settings.gradio_server_port,
+        share=False,
+    )

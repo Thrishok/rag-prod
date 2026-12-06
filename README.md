@@ -84,8 +84,12 @@ python extract.py report.pdf --max-pages 5
 python app.py
 ```
 
-Open http://localhost:7860, ask a question, and expand **Retrieval details**
-to inspect the retrieved chunks, pages, similarity scores, tokens and latency.
+Open **http://127.0.0.1:7860** (or http://localhost:7860), ask a question, and
+expand **Retrieval details** to inspect the retrieved chunks, pages, similarity
+scores, tokens and latency.
+
+> `0.0.0.0` is a bind address, not a browser URL. For Hugging Face Spaces or
+> Docker, set `GRADIO_SERVER_NAME=0.0.0.0` and open the forwarded port.
 
 ## Configuration
 
