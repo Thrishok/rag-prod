@@ -29,7 +29,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from src.rag.config import settings
 from src.rag.core.embeddings import get_embeddings_batch
 from src.rag.core.vector_store import ChromaVectorStore
-from src.rag.core.chunking import chunk_text
+from src.rag.utils.chunking import chunk_text
 
 logger = logging.getLogger(__name__)
 
@@ -163,24 +163,24 @@ Examples:
             chunk_overlap=args.chunk_overlap,
         )
 
-        for chunk_text in chunks:
-            if not chunk_text.strip():
+        for chunk in chunks:
+            if not chunk.strip():
                 continue
 
             # Detect tables in chunk
-            chunk_has_tables = detect_tables_simple(chunk_text)
+            chunk_has_tables = detect_tables_simple(chunk)
 
             # Generate unique ID
             chunk_id = str(uuid.uuid4())
 
-            batch_texts.append(chunk_text)
+            batch_texts.append(chunk)
             batch_metadata.append({
                 "pdf_name": pdf_name,
                 "page_number": page_num,
                 "chunk_index": chunk_index,
                 "has_tables": chunk_has_tables or has_tables,
                 "has_images": has_images,
-                "char_length": len(chunk_text),
+                "char_length": len(chunk),
             })
             batch_ids.append(chunk_id)
             chunk_index += 1

@@ -6,12 +6,13 @@ Returns: (answer_text, token_usage_dict, latency_ms)
 
 from __future__ import annotations
 
-import os
 import time
 import logging
 from typing import Any, Dict, Tuple
 
 import requests
+
+from ..config import settings
 
 logger = logging.getLogger(__name__)
 
@@ -32,9 +33,9 @@ def call_groq(
     latency_ms: round-trip milliseconds
     """
     start = time.time()
-    api_key = os.getenv("GROQ_API_KEY")
+    api_key = settings.groq_api_key
     if not api_key:
-        raise ValueError("GROQ_API_KEY not found in environment")
+        raise ValueError("GROQ_API_KEY not set in .env or environment")
 
     url = "https://api.groq.com/openai/v1/chat/completions"
 

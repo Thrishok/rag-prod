@@ -21,7 +21,7 @@ class Settings(BaseSettings):
 
     # --- Paths ---
     chroma_path: str = "./chroma_data"  # Local path; on HF Spaces use /tmp/chroma
-    log_dir: str = "/app/logs"  # Log directory for structured logs
+    log_dir: str = "./logs"#"/app/logs"  # Log directory for structured logs
 
     # --- Groq LLM (free tier) ---
     groq_api_key: str  # MUST be set — from console.groq.com/keys
