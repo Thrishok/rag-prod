@@ -113,7 +113,7 @@ def _write_log(filename: str, entry: str) -> None:
     """Append a JSON line to the log file."""
     ensure_log_dir()
     log_path = os.path.join(LOG_DIR, filename)
-    with open(log_path, "a") as f:
+    with open(log_path, "a", encoding="utf-8") as f:
         f.write(entry + "\n")
 
 
