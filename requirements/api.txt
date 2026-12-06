@@ -1,0 +1,4 @@
+# API-specific dependencies (FastAPI, dev tools)
+-f base.txt
+langchain-text-splitters>=0.0.1
+gunicorn>=21.0.0

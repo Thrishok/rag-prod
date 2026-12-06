@@ -1,0 +1,1 @@
+"""UI package — Gradio interface for HF Spaces."""
