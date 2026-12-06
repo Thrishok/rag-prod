@@ -237,7 +237,8 @@ Answer:"""
 
     full_response = answer + citation_md + tokens_info
 
-    history.append([question, full_response])    history = history or []
+    #history.append([question, full_response])  
+    history = history or []
     history.append({"role": "user", "content": question})
     history.append({"role": "assistant", "content": full_response})
 

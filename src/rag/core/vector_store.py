@@ -83,7 +83,7 @@ class ChromaVectorStore:
         results = self.collection.query(
             query_embeddings=[query_embedding],
             n_results=n_results,
-            include=["metadatas", "documents", "distances", "ids"],
+            include=["metadatas", "documents", "distances"],
             where=where,
         )
         return results
@@ -97,7 +97,7 @@ class ChromaVectorStore:
         """
         results = self.collection.get(
             where=where,
-            include=["metadatas", "documents", "ids"],
+            include=["metadatas", "documents"],
         )
         return results
 
