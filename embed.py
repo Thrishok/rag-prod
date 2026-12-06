@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-from typing import List, Optional
-
 from sentence_transformers import SentenceTransformer
 
 from config import settings
 
-_model: Optional[SentenceTransformer] = None
-_model_name: Optional[str] = None
+_model: SentenceTransformer | None = None
+_model_name: str | None = None
 
 
 def _get_model(model_name: str) -> SentenceTransformer:
@@ -21,12 +19,12 @@ def _get_model(model_name: str) -> SentenceTransformer:
     return _model
 
 
-def embed_text(text: str, model_name: Optional[str] = None) -> List[float]:
+def embed_text(text: str, model_name: str | None = None) -> list[float]:
     model = _get_model(model_name or settings.embedding_model_name)
     return model.encode([text], normalize_embeddings=True)[0].tolist()
 
 
-def embed_texts(texts: List[str], model_name: Optional[str] = None) -> List[List[float]]:
+def embed_texts(texts: list[str], model_name: str | None = None) -> list[list[float]]:
     model = _get_model(model_name or settings.embedding_model_name)
     vectors = model.encode(texts, normalize_embeddings=True)
     return [v.tolist() for v in vectors]

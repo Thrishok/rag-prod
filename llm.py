@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import base64
 import time
-from typing import Any, Dict, Optional
+from typing import Any
 
 import requests
 
@@ -20,7 +20,7 @@ MIME_TYPES = {
 }
 
 
-def _headers() -> Dict[str, str]:
+def _headers() -> dict[str, str]:
     if not settings.groq_api_key:
         raise ValueError("GROQ_API_KEY is not set in .env")
     return {"Authorization": f"Bearer {settings.groq_api_key}"}
@@ -28,11 +28,11 @@ def _headers() -> Dict[str, str]:
 
 def chat(
     prompt: str,
-    model: Optional[str] = None,
-    temperature: Optional[float] = None,
-    max_tokens: Optional[int] = None,
+    model: str | None = None,
+    temperature: float | None = None,
+    max_tokens: int | None = None,
     timeout: int = 120,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Send a text prompt and return answer, usage, and latency."""
     start = time.time()
     payload = {
@@ -74,7 +74,7 @@ def chat(
 def describe_image(
     image_bytes: bytes,
     image_format: str,
-    model: Optional[str] = None,
+    model: str | None = None,
     max_retries: int = 3,
 ) -> str:
     """Ask the vision model to describe an image."""
@@ -103,7 +103,7 @@ def describe_image(
         "max_tokens": 500,
     }
 
-    last_error: Optional[Exception] = None
+    last_error: Exception | None = None
     for attempt in range(max_retries):
         try:
             response = requests.post(

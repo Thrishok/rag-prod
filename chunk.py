@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import List
-
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 
@@ -11,7 +9,7 @@ def split_text(
     text: str,
     chunk_size: int = 1000,
     chunk_overlap: int = 200,
-) -> List[str]:
+) -> list[str]:
     """Split one page of text into overlapping chunks.
 
     Splits on paragraphs first, then lines, sentences, words.

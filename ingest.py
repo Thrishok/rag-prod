@@ -12,10 +12,10 @@ from __future__ import annotations
 
 import argparse
 import uuid
-from pathlib import Path
-from typing import Any, Dict, List
-
 from chunk import split_text
+from pathlib import Path
+from typing import Any
+
 from config import settings
 from embed import embed_text, embed_texts
 from extract import extract, page_to_text, summarize
@@ -23,13 +23,13 @@ from store import Store
 
 
 def build_chunks(
-    pages: List[Dict[str, Any]],
+    pages: list[dict[str, Any]],
     pdf_name: str,
     chunk_size: int,
     chunk_overlap: int,
-) -> tuple[List[str], List[Dict[str, Any]]]:
-    texts: List[str] = []
-    metadatas: List[Dict[str, Any]] = []
+) -> tuple[list[str], list[dict[str, Any]]]:
+    texts: list[str] = []
+    metadatas: list[dict[str, Any]] = []
     chunk_index = 0
 
     for page in pages:

@@ -6,7 +6,7 @@ import json
 import time
 import uuid
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any
 
 from config import settings
 from embed import embed_text
@@ -14,18 +14,18 @@ from llm import chat
 from store import Store
 
 
-def _log_turn(entry: Dict[str, Any]) -> None:
+def _log_turn(entry: dict[str, Any]) -> None:
     """Append one JSON line to logs/chat.jsonl. Never breaks a chat."""
     try:
         log_dir = Path(settings.log_dir)
         log_dir.mkdir(parents=True, exist_ok=True)
         with open(log_dir / "chat.jsonl", "a", encoding="utf-8") as handle:
             handle.write(json.dumps(entry, ensure_ascii=False) + "\n")
-    except Exception:
+    except Exception:  # noqa: BLE001,S110 - logging must never break chat
         pass
 
 
-def answer_question(question: str) -> Dict[str, Any]:
+def answer_question(question: str) -> dict[str, Any]:
     """Retrieve chunks from Pinecone, ask Groq, return answer + sources."""
     started = time.time()
     run_id = str(uuid.uuid4())
@@ -44,8 +44,8 @@ def answer_question(question: str) -> Dict[str, Any]:
 
     hits = store.search(embed_text(question), settings.top_k)
 
-    sources: List[Dict[str, Any]] = []
-    context_parts: List[str] = []
+    sources: list[dict[str, Any]] = []
+    context_parts: list[str] = []
 
     for hit in hits:
         context_parts.append(f"[{hit['pdf']}, page {hit['page']}]\n{hit['text']}")

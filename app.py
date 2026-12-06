@@ -10,7 +10,7 @@ Ingest a PDF first:
 
 from __future__ import annotations
 
-from typing import Any, Dict, Optional
+from typing import Any
 
 import gradio as gr
 
@@ -18,7 +18,7 @@ from config import settings
 from rag import answer_question
 
 
-def process_chat(question: str, history: Optional[list]) -> tuple:
+def process_chat(question: str, history: list | None) -> tuple:
     history = list(history or [])
 
     if not question.strip():
@@ -26,7 +26,7 @@ def process_chat(question: str, history: Optional[list]) -> tuple:
 
     try:
         result = answer_question(question)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         history.append({"role": "user", "content": question})
         history.append({"role": "assistant", "content": f"Error: {exc}"})
         return history, "", None
@@ -47,16 +47,16 @@ def process_chat(question: str, history: Optional[list]) -> tuple:
     return history, "", result
 
 
-def show_details(result: Optional[Dict[str, Any]]) -> str:
+def show_details(result: dict[str, Any] | None) -> str:
     if not result or not result.get("sources"):
         return "<p>No retrieval details yet.</p>"
 
     tokens = result.get("tokens", {})
     parts = [
         "<h4>Retrieval details</h4>",
-        f"<p><strong>Chunks:</strong> {len(result['sources'])} &nbsp; "
+        (f"<p><strong>Chunks:</strong> {len(result['sources'])} &nbsp; "
         f"<strong>Tokens:</strong> {tokens.get('total', 0)} &nbsp; "
-        f"<strong>Latency:</strong> {result.get('latency_ms', 0)} ms</p>",
+        f"<strong>Latency:</strong> {result.get('latency_ms', 0)} ms</p>"),
         "<hr>",
     ]
 

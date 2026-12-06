@@ -18,10 +18,9 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import pymupdf
-
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -33,7 +32,7 @@ def _clean_cell(value: Any) -> str:
     return text.replace("\n", " ").replace("|", "\\|").strip()
 
 
-def _table_to_markdown(table: List[List[Any]]) -> Optional[str]:
+def _table_to_markdown(table: list[list[Any]]) -> str | None:
     """Convert a pdfplumber table (list of rows) to a Markdown table."""
     if not table:
         return None
@@ -53,13 +52,13 @@ def _table_to_markdown(table: List[List[Any]]) -> Optional[str]:
     return "\n".join(lines)
 
 
-def page_to_text(page: Dict[str, Any]) -> str:
+def page_to_text(page: dict[str, Any]) -> str:
     """Merge text + tables + image descriptions for one page.
 
     This merged text is what gets chunked and embedded, so tables and image
     descriptions are searchable too.
     """
-    parts: List[str] = []
+    parts: list[str] = []
 
     if page.get("text"):
         parts.append(page["text"])
@@ -81,22 +80,22 @@ def page_to_text(page: Dict[str, Any]) -> str:
 def _extract_text_and_images(
     pdf_path: Path,
     output_dir: Path,
-    max_pages: Optional[int],
+    max_pages: int | None,
     min_text_chars: int,
     verbose: bool,
-) -> List[Dict[str, Any]]:
+) -> list[dict[str, Any]]:
     doc = pymupdf.open(str(pdf_path))
     total = len(doc) if max_pages is None else min(len(doc), max_pages)
     image_dir = output_dir / "images" / pdf_path.stem
     image_dir.mkdir(parents=True, exist_ok=True)
 
-    pages: List[Dict[str, Any]] = []
+    pages: list[dict[str, Any]] = []
 
     for page_index in range(total):
         page = doc[page_index]
         text = page.get_text("text") or ""
 
-        page_data: Dict[str, Any] = {
+        page_data: dict[str, Any] = {
             "pdf_name": pdf_path.name,
             "page_number": page_index + 1,
             "text": text.strip(),
@@ -123,7 +122,7 @@ def _extract_text_and_images(
                         "format": ext,
                     }
                 )
-            except Exception as exc:  # pragma: no cover - corrupt images
+            except Exception as exc:  # noqa: BLE001 - pragma: no cover - corrupt images
                 if verbose:
                     print(f"  Could not extract image {img_index} on page {page_index + 1}: {exc}")
 
@@ -143,7 +142,7 @@ def _extract_text_and_images(
 
 def _run_ocr(
     pdf_path: Path,
-    pages: List[Dict[str, Any]],
+    pages: list[dict[str, Any]],
     dpi: int,
     min_text_chars: int,
     verbose: bool,
@@ -178,7 +177,7 @@ def _run_ocr(
                 page_data["ocr_applied"] = False
                 if verbose:
                     print(f"    page {page_data['page_number']}: no text detected")
-        except Exception as exc:  # pragma: no cover - OCR engine issues
+        except Exception as exc:  # noqa: BLE001 - pragma: no cover - OCR engine issues
             page_data["ocr_applied"] = False
             if verbose:
                 print(f"    page {page_data['page_number']}: OCR failed - {exc}")
@@ -193,7 +192,7 @@ def _run_ocr(
 
 def _extract_tables(
     pdf_path: Path,
-    pages: List[Dict[str, Any]],
+    pages: list[dict[str, Any]],
     verbose: bool,
 ) -> None:
     import pdfplumber
@@ -205,7 +204,7 @@ def _extract_tables(
         for index, pdf_page in enumerate(pdf.pages[:limit]):
             try:
                 tables = pdf_page.extract_tables()
-            except Exception as exc:  # pragma: no cover - malformed page
+            except Exception as exc:  # noqa: BLE001 - pragma: no cover - malformed page
                 if verbose:
                     print(f"  table extraction failed on page {index + 1}: {exc}")
                 continue
@@ -241,9 +240,9 @@ def _extract_tables(
 
 
 def _describe_images(
-    pages: List[Dict[str, Any]],
-    model: Optional[str],
-    max_images: Optional[int],
+    pages: list[dict[str, Any]],
+    model: str | None,
+    max_images: int | None,
     verbose: bool,
 ) -> None:
     from llm import describe_image
@@ -265,7 +264,7 @@ def _describe_images(
                 done += 1
                 if verbose:
                     print(f"  vision: page {page_data['page_number']} {image['filename']} done")
-            except Exception as exc:  # pragma: no cover - API issues
+            except Exception as exc:  # noqa: BLE001 - pragma: no cover - API issues
                 if verbose:
                     print(f"  vision: {image['filename']} failed - {exc}")
 
@@ -275,7 +274,7 @@ def _describe_images(
 # ---------------------------------------------------------------------------
 
 
-def _save_outputs(pdf_path: Path, pages: List[Dict[str, Any]], output_dir: Path) -> None:
+def _save_outputs(pdf_path: Path, pages: list[dict[str, Any]], output_dir: Path) -> None:
     output_dir.mkdir(parents=True, exist_ok=True)
 
     json_path = output_dir / f"{pdf_path.stem}.json"
@@ -284,7 +283,7 @@ def _save_outputs(pdf_path: Path, pages: List[Dict[str, Any]], output_dir: Path)
         encoding="utf-8",
     )
 
-    lines: List[str] = [
+    lines: list[str] = [
         "# Extracted Content",
         "",
         f"**Source:** `{pdf_path}`",
@@ -339,18 +338,18 @@ def _save_outputs(pdf_path: Path, pages: List[Dict[str, Any]], output_dir: Path)
 
 def extract(
     pdf_path: str | Path,
-    output_dir: Optional[str | Path] = None,
+    output_dir: str | Path | None = None,
     *,
     ocr: bool = True,
     tables: bool = True,
     vision: bool = True,
-    max_pages: Optional[int] = None,
-    max_images: Optional[int] = None,
+    max_pages: int | None = None,
+    max_images: int | None = None,
     ocr_dpi: int = 200,
     min_text_chars: int = 50,
-    vision_model: Optional[str] = None,
+    vision_model: str | None = None,
     verbose: bool = True,
-) -> List[Dict[str, Any]]:
+) -> list[dict[str, Any]]:
     """Analyze and extract one PDF, returning a list of page dictionaries."""
     from config import settings
 
@@ -396,7 +395,7 @@ def extract(
     return pages
 
 
-def summarize(pages: List[Dict[str, Any]]) -> Dict[str, int]:
+def summarize(pages: list[dict[str, Any]]) -> dict[str, int]:
     return {
         "pages": len(pages),
         "pages_with_text": sum(1 for p in pages if p.get("has_text")),
