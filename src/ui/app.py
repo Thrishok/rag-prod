@@ -73,7 +73,9 @@ def process_chat(
         question_embedding = get_embedding(question)
     except Exception as e:
         logger.exception("Embedding failed")
-        return history, f"Error: Embedding failed - {str(e)}", None
+        history = history or []
+        history.append({"role": "assistant", "content": f"Error: Embedding failed - {str(e)}"})
+        return history, "", None
 
     # --- 2. Retrieve from Chroma ---
     try:
@@ -126,7 +128,9 @@ def process_chat(
 
     except Exception as e:
         logger.exception("Retrieval failed")
-        return history, f"Error: Retrieval failed - {str(e)}", None
+        history = history or []
+        history.append({"role": "assistant", "content": f"Error: Retrieval failed - {str(e)}"})
+        return history, "", None
 
     # --- 3. Build prompt ---
     context_chunks = reranked[:5]
@@ -169,7 +173,9 @@ Answer:"""
         )
     except Exception as e:
         logger.exception("LLM generation failed")
-        return history, f"Error: LLM failed - {str(e)}", None
+        history = history or []
+        history.append({"role": "assistant", "content": f"Error: LLM failed - {str(e)}"})
+        return history, "", None
 
     total_latency = int((time.time() - start_time) * 1000)
 
@@ -231,7 +237,9 @@ Answer:"""
 
     full_response = answer + citation_md + tokens_info
 
-    history.append([question, full_response])
+    history.append([question, full_response])    history = history or []
+    history.append({"role": "user", "content": question})
+    history.append({"role": "assistant", "content": full_response})
 
     state = {
         "citations": citations,
@@ -287,9 +295,9 @@ with gr.Blocks(title="RAG Chat Demo") as demo:
 
     # --- Chatbot ---
     chatbot = gr.Chatbot(
+        value=[],
         height=500,
         container=False,
-        avatar_images=["👤", "🤖"],
     )
 
     # --- Input form ---
@@ -301,7 +309,7 @@ with gr.Blocks(title="RAG Chat Demo") as demo:
                 lines=2,
             )
         with gr.Column(scale=2):
-            submit_btn = gr.Button("Ask")
+            submit_btn = gr.Button("Ask", variant="primary")
 
     # --- Retrieval Inspector (expandable) ---
     if SHOW_RETRIEVAL_INSPECTOR:
@@ -309,18 +317,18 @@ with gr.Blocks(title="RAG Chat Demo") as demo:
             retrieval_panel = gr.HTML(label="Details")
 
     # --- State ---
-    state = gr.State([])
+    details_state = gr.State(None)
 
     # --- Events ---
     submit_btn.click(
         fn=process_chat,
-        inputs=[question, state],
-        outputs=[state, chatbot, state],
+        inputs=[question, chatbot],
+        outputs=[chatbot, question, details_state],
     )
 
-    state.change(
+    details_state.change(
         fn=show_retrieval_inspector,
-        inputs=[state],
+        inputs=[details_state],
         outputs=[retrieval_panel],
     )
 
