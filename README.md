@@ -153,7 +153,3 @@ View logs in `/app/logs/` or `/logs/`:
 - [ ] Conversation history persistence
 - [ ] Evaluation metrics (RAGAS)
 - [ ] Custom embedding models
-
-## 📄 License
-
-MIT - Free to use and modify
