@@ -26,7 +26,7 @@ def _log_turn(entry: Dict[str, Any]) -> None:
 
 
 def answer_question(question: str) -> Dict[str, Any]:
-    """Retrieve chunks from Chroma, ask Groq, return answer + sources."""
+    """Retrieve chunks from Pinecone, ask Groq, return answer + sources."""
     started = time.time()
     run_id = str(uuid.uuid4())
 
@@ -42,34 +42,20 @@ def answer_question(question: str) -> Dict[str, Any]:
             "latency_ms": 0,
         }
 
-    query_embedding = embed_text(question)
-    results = store.search(query_embedding, settings.top_k)
-
-    ids = (results.get("ids") or [[]])[0] or []
-    documents = (results.get("documents") or [[]])[0] or []
-    metadatas = (results.get("metadatas") or [[]])[0] or []
-    distances = (results.get("distances") or [[]])[0] or []
+    hits = store.search(embed_text(question), settings.top_k)
 
     sources: List[Dict[str, Any]] = []
     context_parts: List[str] = []
 
-    for index, chunk_id in enumerate(ids):
-        document = documents[index] if index < len(documents) else ""
-        metadata = metadatas[index] if index < len(metadatas) else {}
-        distance = distances[index] if index < len(distances) else 1.0
-        similarity = round(max(0.0, 1.0 - float(distance)), 4)
-
-        page = metadata.get("page_number", "?")
-        name = metadata.get("pdf_name", "document")
-        context_parts.append(f"[{name}, page {page}]\n{document}")
-
+    for hit in hits:
+        context_parts.append(f"[{hit['pdf']}, page {hit['page']}]\n{hit['text']}")
         sources.append(
             {
-                "chunk_id": str(chunk_id),
-                "pdf_name": name,
-                "page_number": page,
-                "similarity": similarity,
-                "text": document,
+                "chunk_id": hit["id"],
+                "pdf_name": hit["pdf"],
+                "page_number": hit["page"],
+                "similarity": hit["similarity"],
+                "text": hit["text"],
             }
         )
 

@@ -27,6 +27,7 @@ env/
 .venv/
 .env/
 .env.*
+!.env.example
 
 # IDE
 .idea/
@@ -37,7 +38,6 @@ env/
 
 # Generated data
 logs/
-chroma_data/
 extracted_content/
 app.log
 app.out

@@ -27,10 +27,13 @@ class Settings(BaseSettings):
 
     # --- Embeddings (local) ---
     embedding_model_name: str = "BAAI/bge-small-en-v1.5"
+    embedding_dim: int = 384
+
+    # --- Vector store (Pinecone) ---
+    pinecone_api_key: str = ""
+    pinecone_index_name: str = "rag-chunks"
 
     # --- Storage ---
-    chroma_path: str = "./chroma_data"
-    chroma_collection_name: str = "rag_chunks"
     log_dir: str = "./logs"
     extracted_dir: str = "./extracted_content"
 
@@ -54,7 +57,7 @@ class Settings(BaseSettings):
     gradio_server_name: str = "127.0.0.1"
     gradio_server_port: int = 7860
 
-    @field_validator("chroma_path", "log_dir", "extracted_dir", mode="after")
+    @field_validator("log_dir", "extracted_dir", mode="after")
     @classmethod
     def _resolve_path(cls, value: str) -> str:
         path = Path(value)

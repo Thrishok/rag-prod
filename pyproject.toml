@@ -1,11 +1,11 @@
 [project]
 name = "rag-production-free"
 version = "0.2.0"
-description = "Free-tier document RAG: OCR + table extraction + vision descriptions, Chroma, Groq and Gradio"
+description = "Free-tier document RAG: OCR + table extraction + vision descriptions, Pinecone, Groq and Gradio"
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}
-keywords = ["rag", "llm", "groq", "chromadb", "gradio", "ocr", "free-tier"]
+keywords = ["rag", "llm", "groq", "pinecone", "gradio", "ocr", "free-tier"]
 
 dependencies = [
     "pydantic>=2.5.0",
@@ -14,7 +14,7 @@ dependencies = [
     "sentence-transformers>=2.6.0",
     "torch>=2.1.0",
     "numpy>=1.26.0",
-    "chromadb>=1.0.0",
+    "pinecone>=10.0.0",
     "requests>=2.31.0",
     "pymupdf>=1.24.0",
     "pdfplumber>=0.11.0",

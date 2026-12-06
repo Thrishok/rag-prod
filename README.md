@@ -1,6 +1,6 @@
 # Document Q&A (free tier)
 
-A document RAG app with a deliberately flat codebase: **PyMuPDF + OCR + table extraction + image descriptions → Chroma → local BGE embeddings → Groq → Gradio**.
+A document RAG app with a deliberately flat codebase: **PyMuPDF + OCR + table extraction + image descriptions → Pinecone → local BGE embeddings → Groq → Gradio**.
 
 No Postgres, no LangGraph, no Docker, no paid vector database.
 
@@ -18,7 +18,7 @@ No Postgres, no LangGraph, no Docker, no paid vector database.
 
 The merged page text is then split with `RecursiveCharacterTextSplitter`
 (1000 chars, 200 overlap), embedded with `BAAI/bge-small-en-v1.5`, and stored
-in Chroma.
+in Pinecone.
 
 Extraction output is written to `extracted_content/`:
 
@@ -34,11 +34,11 @@ extracted_content/
 ```
 rag-production-free/
 ├── app.py          # Gradio UI (entry point)
-├── ingest.py       # CLI: PDF -> Chroma
+├── ingest.py       # CLI: PDF -> Pinecone
 ├── extract.py      # 5-stage document analysis
 ├── chunk.py        # text splitter
 ├── embed.py        # local sentence-transformers embeddings
-├── store.py        # Chroma wrapper
+├── store.py        # small Pinecone wrapper
 ├── llm.py          # Groq text + vision client
 ├── rag.py          # retrieval + prompt + answer
 ├── config.py       # settings from .env
@@ -53,7 +53,7 @@ Every module is a top-level file. There is no `src/` tree.
 ```bash
 pip install -r requirements.txt
 cp .env.example .env
-# put your GROQ_API_KEY in .env
+# put GROQ_API_KEY and PINECONE_API_KEY in .env
 ```
 
 ## Ingest a document
@@ -67,7 +67,7 @@ Useful flags:
 ```bash
 python ingest.py report.pdf --skip-vision       # skip image descriptions
 python ingest.py report.pdf --max-pages 20      # quick test
-python ingest.py report.pdf --reset             # wipe the collection first
+python ingest.py report.pdf --reset             # wipe the index first
 python ingest.py report.pdf --append            # keep old chunks too (default replaces)
 python ingest.py report.pdf --skip-ocr --skip-tables
 ```
@@ -101,7 +101,9 @@ All settings live in `.env` and are loaded by `config.py`:
 | `GROQ_MODEL_NAME` | `openai/gpt-oss-120b` | text generation |
 | `VISION_MODEL_NAME` | `qwen/qwen3.8-27b` | image descriptions |
 | `EMBEDDING_MODEL_NAME` | `BAAI/bge-small-en-v1.5` | local embeddings |
-| `CHROMA_PATH` | `./chroma_data` | vector store |
+| `EMBEDDING_DIM` | `384` | must match the embedding model |
+| `PINECONE_API_KEY` | — | required for ingestion and retrieval |
+| `PINECONE_INDEX_NAME` | `rag-chunks` | vector index name |
 | `EXTRACTED_DIR` | `./extracted_content` | extraction output |
 | `CHUNK_SIZE` / `CHUNK_OVERLAP` | `1000` / `200` | chunking |
 | `TOP_K` | `5` | retrieved chunks per question |
@@ -109,20 +111,37 @@ All settings live in `.env` and are loaded by `config.py`:
 | `OCR_DPI` | `200` | OCR render resolution |
 | `MIN_TEXT_CHARS` | `50` | below this, a page is treated as scanned |
 
+## Vector store: Pinecone
+
+The app stores chunks in a Pinecone serverless index. You only need a key:
+
+```env
+PINECONE_API_KEY=pcsk_...
+PINECONE_INDEX_NAME=rag-chunks
+EMBEDDING_DIM=384
+```
+
+The index is created automatically on first use with **384 dimensions,
+cosine metric, AWS us-east-1** — the free-tier region. If an index with the
+same name already exists at a different dimension, delete it in the Pinecone
+console and run the ingest command again.
+
+Pinecone Starter limits: 2 GB storage, 2M write units and 1M read units per
+month, 5 indexes, `us-east-1` only. A 787-chunk document uses only a few MB.
+
 ## Free-tier stack
 
 | Component | Service | Cost |
 |---|---|---|
 | PDF extraction | PyMuPDF, pdfplumber, RapidOCR | $0 |
 | Embeddings | BAAI/bge-small-en-v1.5 (local) | $0 |
-| Vector store | Chroma (local, persistent) | $0 |
+| Vector store | Pinecone Starter | $0 |
 | LLM + vision | Groq free tier | $0 |
 | UI | Gradio | $0 |
 
 ## Deploy to Hugging Face Spaces
 
 1. Push this folder to a Space.
-2. Add `GROQ_API_KEY` as a Space secret.
-3. Set `CHROMA_PATH=/tmp/chroma` (Spaces only persist `/tmp`).
-4. Ingest the PDF at build/startup, or commit a pre-built `chroma_data/` (not recommended for large files).
-5. HF Spaces auto-detects `app.py`.
+2. Add `GROQ_API_KEY` and `PINECONE_API_KEY` as Space secrets.
+3. Ingest the PDF once from your machine (the vectors live in Pinecone, not on the Space).
+4. HF Spaces auto-detects `app.py`.

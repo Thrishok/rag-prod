@@ -80,7 +80,7 @@ with gr.Blocks(title="RAG Demo") as demo:
         """
         # Document Q&A
 
-        **Pipeline:** PyMuPDF + OCR + table extraction + image descriptions → Chroma → BGE embeddings → Groq
+        **Pipeline:** PyMuPDF + OCR + table extraction + image descriptions → Pinecone → BGE embeddings → Groq
 
         Ingest a document first:
 

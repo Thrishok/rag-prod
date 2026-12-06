@@ -1,8 +1,8 @@
-"""Ingest a PDF into Chroma.
+"""Ingest a PDF into Pinecone.
 
     python ingest.py data/sample_pdfs/report.pdf
     python ingest.py report.pdf --skip-vision --max-pages 20
-    python ingest.py report.pdf --reset        # wipe the whole collection first
+    python ingest.py report.pdf --reset        # wipe the whole index first
     python ingest.py report.pdf --append       # keep old chunks too
 
 Pipeline: extract -> chunk -> embed -> store.
@@ -58,7 +58,7 @@ def build_chunks(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Ingest a PDF into Chroma.")
+    parser = argparse.ArgumentParser(description="Ingest a PDF into Pinecone.")
     parser.add_argument("pdf_path", help="Path to the PDF")
     parser.add_argument("--chunk-size", type=int, default=settings.chunk_size)
     parser.add_argument("--chunk-overlap", type=int, default=settings.chunk_overlap)
@@ -68,7 +68,7 @@ def main() -> None:
     parser.add_argument("--skip-tables", action="store_true")
     parser.add_argument("--skip-vision", action="store_true")
     parser.add_argument("--append", action="store_true", help="Keep existing chunks (default: replace this PDF)")
-    parser.add_argument("--reset", action="store_true", help="Delete ALL chunks in the collection first")
+    parser.add_argument("--reset", action="store_true", help="Delete ALL chunks in the index first")
     args = parser.parse_args()
 
     pdf_path = Path(args.pdf_path)
@@ -79,7 +79,7 @@ def main() -> None:
     store = Store()
 
     if args.reset:
-        print("Resetting collection...")
+        print("Resetting index...")
         store.reset()
     elif not args.append:
         print(f"Replacing old chunks for '{pdf_name}' (use --append to keep them)...")
@@ -115,7 +115,7 @@ def main() -> None:
         batch_ids = [str(uuid.uuid4()) for _ in batch_texts]
 
         embeddings = embed_texts(batch_texts)
-        store.upsert(batch_ids, embeddings, batch_meta, batch_texts)
+        store.add(batch_ids, embeddings, batch_texts, batch_meta)
 
         done = min(start + batch_size, len(texts))
         print(f"  embedded/stored {done}/{len(texts)} chunks")
@@ -131,17 +131,15 @@ def main() -> None:
     print(f"  Tables:          {stats['tables']}")
     print(f"  Images:          {stats['images']} ({stats['image_descriptions']} described)")
     print(f"  Chunks stored:   {len(texts)}")
-    print(f"  Total in Chroma: {store.count()}")
-    print(f"  Embedding model: {settings.embedding_model_name}")
-    print(f"  Vector store:    {settings.chroma_path}")
+    print(f"  Total in Pinecone: {store.count()}")
+    print(f"  Embedding model:   {settings.embedding_model_name}")
+    print(f"  Pinecone index:    {settings.pinecone_index_name}")
     print("=" * 56)
 
     # 5. Quick retrieval check
-    result = store.search(embed_text("summarize the document"), 1)
-    found = (result.get("ids") or [[]])[0]
-    if found:
-        page = result["metadatas"][0][0].get("page_number", "?")
-        print(f"\nRetrieval check: OK (top hit: page {page})")
+    hits = store.search(embed_text("summarize the document"), 1)
+    if hits:
+        print(f"\nRetrieval check: OK (top hit: page {hits[0]['page']})")
     else:
         print("\nRetrieval check: no results")
 
