@@ -268,10 +268,7 @@ def show_retrieval_inspector(state: Optional[Dict[str, Any]]) -> str:
 # Build the interface
 # ------------------------------------------------------------------
 
-with gr.Blocks(
-    title="RAG Chat Demo",
-    theme=gr.themes.Soft(),
-) as demo:
+with gr.Blocks(title="RAG Chat Demo") as demo:
     gr.Markdown(
         """
         # 🤖 Free-Tier RAG Chat Demo
@@ -304,7 +301,7 @@ with gr.Blocks(
                 lines=2,
             )
         with gr.Column(scale=2):
-            submit_btn = gr.Button("Ask", variants=["primary"])
+            submit_btn = gr.Button("Ask")
 
     # --- Retrieval Inspector (expandable) ---
     if SHOW_RETRIEVAL_INSPECTOR:
@@ -338,5 +335,4 @@ if __name__ == "__main__":
         server_name="0.0.0.0",
         server_port=7860,
         share=False,
-        enable_queue=True,
     )
