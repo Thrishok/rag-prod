@@ -11,66 +11,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-
-      - name: Install ruff
-        run: pip install ruff
-
-      - name: Run ruff
-        run: ruff check src/ scripts/ --output-format=concise
-
-  type-check:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-
-      - name: Install dependencies
-        run: |
-          pip install mypy
-          pip install -r requirements.txt
-
-      - name: Run mypy
-        run: mypy src/ --ignore-missing-imports
+      - run: pip install ruff
+      - run: ruff check config.py extract.py chunk.py embed.py store.py llm.py rag.py ingest.py app.py
 
   test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-
-      - name: Install dependencies
+      - name: Install test dependencies
         run: |
-          pip install pytest pytest-asyncio
-          pip install -r requirements.txt
-
+          pip install pytest pydantic pydantic-settings python-dotenv pymupdf langchain-text-splitters
       - name: Run tests
-        run: pytest tests/ -v --tb=short || echo "No tests yet"
-
-  build:
-    runs-on: ubuntu-latest
-    needs: [lint, type-check, test]
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-
-      - name: Test import
-        run: |
-          pip install -r requirements.txt
-          python -c "import src.rag; print('All imports OK')"
+        run: pytest tests/ -v

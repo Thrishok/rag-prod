@@ -35,12 +35,14 @@ env/
 *.swo
 *~
 
-# Logs and databases
-*.log
+# Generated data
 logs/
 chroma_data/
-/chroma_data/
-/app/logs/
+extracted_content/
+app.log
+app.out
+app.err
+.pytest_cache/
 
 # Jupyter notebooks
 .ipynb_checkpoints/

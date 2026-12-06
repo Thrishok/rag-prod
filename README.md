@@ -1,155 +1,124 @@
-# Free-Tier RAG Chat Demo
+# Document Q&A (free tier)
 
-A production-ready RAG (Retrieval-Augmented Generation) application built entirely on free-tier services. Deployable to Hugging Face Spaces for a live demo link for recruiters.
+A document RAG app with a deliberately flat codebase: **PyMuPDF + OCR + table extraction + image descriptions → Chroma → local BGE embeddings → Groq → Gradio**.
 
-## 🚀 Live Demo
+No Postgres, no LangGraph, no Docker, no paid vector database.
 
-Deploy to Hugging Face Spaces and share the link on your resume!
+## How extraction works
 
-## ✨ Architecture
+`extract.py` analyzes each PDF in five stages, then `ingest.py` chunks, embeds and stores it.
+
+| Stage | Tool | What it does |
+|---|---|---|
+| 1 | PyMuPDF | Pulls selectable text and embedded images per page |
+| 2 | RapidOCR | Runs OCR **only** on pages with no selectable text |
+| 3 | pdfplumber | Detects tables and converts them to Markdown |
+| 4 | Groq vision (`qwen/qwen3.8-27b`) | Writes a description of each extracted image |
+| 5 | — | Merges text + tables + image descriptions into one JSON/Markdown file |
+
+The merged page text is then split with `RecursiveCharacterTextSplitter`
+(1000 chars, 200 overlap), embedded with `BAAI/bge-small-en-v1.5`, and stored
+in Chroma.
+
+Extraction output is written to `extracted_content/`:
 
 ```
-┌─────────────────┐     ┌─────────────────┐     ┌─────────────────┐
-│   User Query    │────▶│  Chroma DB      │────▶│  Groq LLM       │
-│  (Gradio UI)    │     │  (Local Emb.)   │     │  (Free Tier)    │
-└─────────────────┘     └─────────────────┘     └─────────────────┘
-         │                       │                       │
-         ▼                       ▼                       ▼
-    ┌─────────┐            ┌──────────┐           ┌─────────────┐
-    │ Gradio  │            │ LangGraph│           │ Structured  │
-    │  UI     │◀──────────▶│ State M. │◀─────────▶│  JSON Logs  │
-    └─────────┘            └──────────┘           └─────────────┘
+extracted_content/
+├── <document>.json      # structured pages (text, tables, images, descriptions)
+├── <document>.md        # human-readable version
+└── images/<document>/   # extracted image files
 ```
 
-## 💰 Free Tier Stack
-
-| Component | Service | Cost |
-|-----------|---------|------|
-| Vector DB | Chroma DB (local) | $0 |
-| Embeddings | BAAI/bge-small-en-v1.5 (local) | $0 |
-| LLM | Groq (llama-3.1-70b-versatile) | Free tier |
-| Hosting | Hugging Face Spaces | $0 |
-| CI/CD | GitHub Actions | Free |
-| Observability | JSON file logs | $0 |
-
-## 📁 Project Structure
+## Flat project layout
 
 ```
 rag-production-free/
-├── app.py                          # HF Spaces entry point
-├── requirements.txt                # HF Spaces dependencies
-├── pyproject.toml                  # Project config
-├── .env.example                    # Environment template
-├── README.md                       # This file
-├── ARCHITECTURE.md                 # Detailed design docs
-│
-├── app/                            # FastAPI backend (optional)
-│   └── main.py
-│
-├── src/
-│   ├── rag/                        # Core RAG package
-│   │   ├── config.py                 # Pydantic Settings
-│   │   ├── __init__.py
-│   │   ├── main.py                   # FastAPI app factory
-│   │   │
-│   │   ├── core/                     # Business logic
-│   │   │   ├── __init__.py
-│   │   │   ├── embeddings.py         # Local HF embeddings
-│   │   │   ├── vector_store.py       # Chroma DB client
-│   │   │   ├── retrieval.py          # Hybrid retrieval + reranker
-│   │   │   ├── llm.py                # Groq client
-│   │   │   └── graph.py              # LangGraph state machine
-│   │   │
-│   │   ├── observability/
-│   │   │   └── logging.py            # Structured JSON logging
-│   │   │
-│   │   └── utils/
-│   │       └── chunking.py           # Text chunking utils
-│   │
-│   └── ui/                           # Gradio UI
-│       └── app.py                    # Chat interface
-│
-├── scripts/
-│   └── ingest_pdf.py                 # CLI: PDF → Chroma
-│
-├── data/
-│   └── sample_pdfs/                  # Demo documents
-│
-└── requirements/
-    ├── base.txt
-    ├── api.txt
-    ├── ui.txt
-    └── dev.txt
+├── app.py          # Gradio UI (entry point)
+├── ingest.py       # CLI: PDF -> Chroma
+├── extract.py      # 5-stage document analysis
+├── chunk.py        # text splitter
+├── embed.py        # local sentence-transformers embeddings
+├── store.py        # Chroma wrapper
+├── llm.py          # Groq text + vision client
+├── rag.py          # retrieval + prompt + answer
+├── config.py       # settings from .env
+├── requirements.txt
+└── data/
 ```
 
-## 🛠️ Setup
+Every module is a top-level file. There is no `src/` tree.
 
-### 1. Install Dependencies
+## Setup
 
 ```bash
 pip install -r requirements.txt
-```
-
-### 2. Configure Environment
-
-```bash
 cp .env.example .env
-# Edit .env and add your GROQ_API_KEY (get from https://console.groq.com/keys)
+# put your GROQ_API_KEY in .env
 ```
 
-### 3. Ingest Documents
+## Ingest a document
 
 ```bash
-python scripts/ingest_pdf.py data/sample_pdfs/sample.pdf
+python ingest.py data/sample_pdfs/2023-annual-report.pdf
 ```
 
-### 4. Run Locally
+Useful flags:
 
 ```bash
-# Start the Gradio UI
-python -m src.ui.app
-
-# Or use uvicorn for API
-uvicorn src.rag.main:app --host 0.0.0.0 --port 8080
+python ingest.py report.pdf --skip-vision       # skip image descriptions
+python ingest.py report.pdf --max-pages 20      # quick test
+python ingest.py report.pdf --reset             # wipe the collection first
+python ingest.py report.pdf --append            # keep old chunks too (default replaces)
+python ingest.py report.pdf --skip-ocr --skip-tables
 ```
 
-### 5. Deploy to Hugging Face Spaces
+You can also run extraction alone:
 
-1. Fork this repo to Hugging Face
-2. Add `GROQ_API_KEY` to Space Secrets (Settings → Secrets)
-3. Set `CHROMA_PATH=/tmp/chroma` (HF Spaces has persistent /tmp)
-4. The `app.py` file is auto-detected by HF Spaces
-
-## 📊 Resume-Worthy Features
-
-- **LangGraph State Machine**: 5-node pipeline (embed → retrieve → rerank → generate → log)
-- **Hybrid Retrieval**: Semantic (vector) + keyword fusion for better recall
-- **Structured JSON Logging**: Full observability without paid services
-- **CI/CD**: GitHub Actions for lint, test, and type-check
-- **Free Tier Optimized**: All services have $0 ongoing cost
-
-## 🎯 Usage
-
-```python
-# Direct API call
-from src.rag.core.graph import run_rag
-
-result = run_rag("What is the capital of France?")
-print(result.answer)
-print(result.citations)
+```bash
+python extract.py report.pdf --max-pages 5
 ```
 
-## 📈 Metrics Dashboard
+## Run the app
 
-View logs in `/app/logs/` or `/logs/`:
+```bash
+python app.py
+```
 
-- `run_id.jsonl` - One file per chat turn
-- Each line is a structured JSON log entry
-- Contains: question, answer, token_usage, latency_ms, citations
+Open http://localhost:7860, ask a question, and expand **Retrieval details**
+to inspect the retrieved chunks, pages, similarity scores, tokens and latency.
 
-## 🔄 Future Enhancements
+## Configuration
 
-- [ ] Multi-modal RAG (images, tables)
-- [ ] Conversation history persistence
-- [ ] Evaluation metrics (RAGAS)
-- [ ] Custom embedding models
+All settings live in `.env` and are loaded by `config.py`:
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `GROQ_API_KEY` | — | required for answers and image descriptions |
+| `GROQ_MODEL_NAME` | `openai/gpt-oss-120b` | text generation |
+| `VISION_MODEL_NAME` | `qwen/qwen3.8-27b` | image descriptions |
+| `EMBEDDING_MODEL_NAME` | `BAAI/bge-small-en-v1.5` | local embeddings |
+| `CHROMA_PATH` | `./chroma_data` | vector store |
+| `EXTRACTED_DIR` | `./extracted_content` | extraction output |
+| `CHUNK_SIZE` / `CHUNK_OVERLAP` | `1000` / `200` | chunking |
+| `TOP_K` | `5` | retrieved chunks per question |
+| `ENABLE_OCR` / `ENABLE_TABLES` / `ENABLE_VISION` | `true` | extraction switches |
+| `OCR_DPI` | `200` | OCR render resolution |
+| `MIN_TEXT_CHARS` | `50` | below this, a page is treated as scanned |
+
+## Free-tier stack
+
+| Component | Service | Cost |
+|---|---|---|
+| PDF extraction | PyMuPDF, pdfplumber, RapidOCR | $0 |
+| Embeddings | BAAI/bge-small-en-v1.5 (local) | $0 |
+| Vector store | Chroma (local, persistent) | $0 |
+| LLM + vision | Groq free tier | $0 |
+| UI | Gradio | $0 |
+
+## Deploy to Hugging Face Spaces
+
+1. Push this folder to a Space.
+2. Add `GROQ_API_KEY` as a Space secret.
+3. Set `CHROMA_PATH=/tmp/chroma` (Spaces only persist `/tmp`).
+4. Ingest the PDF at build/startup, or commit a pre-built `chroma_data/` (not recommended for large files).
+5. HF Spaces auto-detects `app.py`.
