@@ -14,7 +14,9 @@ def _get_model(model_name: str) -> SentenceTransformer:
     global _model, _model_name
     if _model is None or _model_name != model_name:
         print(f"Loading embedding model: {model_name}")
-        _model = SentenceTransformer(model_name)
+        # CPU only: Hugging Face ZeroGPU emulates CUDA, so an auto-detected
+        # "GPU" device fails outside a @spaces.GPU call. bge-small is fast on CPU.
+        _model = SentenceTransformer(model_name, device="cpu")
         _model_name = model_name
     return _model
 
