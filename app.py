@@ -17,6 +17,16 @@ import gradio as gr
 from config import settings
 from rag import answer_question
 
+try:
+    import spaces
+except ImportError:  # the ZeroGPU runtime only exists on Hugging Face Spaces
+    spaces = None
+else:
+
+    @spaces.GPU
+    def _zerogpu_ping() -> None:
+        """Never called. ZeroGPU will not boot an app without a @spaces.GPU function."""
+
 
 def process_chat(question: str, history: list | None) -> tuple:
     history = list(history or [])
