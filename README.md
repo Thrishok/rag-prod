@@ -1,3 +1,14 @@
+---
+title: RAG Prod
+emoji: 📄
+colorFrom: blue
+colorTo: green
+sdk: gradio
+app_file: app.py
+pinned: false
+short_description: Document Q&A with Pinecone, Groq and Gradio
+---
+
 # Document Q&A (free tier)
 
 A document RAG app with a deliberately flat codebase: **PyMuPDF + OCR + table extraction + image descriptions → Pinecone → local BGE embeddings → Groq → Gradio**.

@@ -54,7 +54,9 @@ class Settings(BaseSettings):
     temperature: float = 0.0
 
     # --- Gradio ---
-    gradio_server_name: str = "127.0.0.1"
+    # Default binds to 0.0.0.0 for cloud hosting; .env overrides it to
+    # 127.0.0.1 for local use.
+    gradio_server_name: str = "0.0.0.0"
     gradio_server_port: int = 7860
 
     @field_validator("log_dir", "extracted_dir", mode="after")
