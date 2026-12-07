@@ -1,6 +1,6 @@
 """Small tests for the flat pipeline helpers."""
 
-from chunk import split_text
+from chunking import split_text
 from extract import _table_to_markdown, page_to_text, summarize
 
 

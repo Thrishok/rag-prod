@@ -12,10 +12,10 @@ from __future__ import annotations
 
 import argparse
 import uuid
-from chunk import split_text
 from pathlib import Path
 from typing import Any
 
+from chunking import split_text
 from config import settings
 from embed import embed_text, embed_texts
 from extract import extract, page_to_text, summarize
