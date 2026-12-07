@@ -15,6 +15,8 @@ A document RAG app with a deliberately flat codebase: **PyMuPDF + OCR + table ex
 
 No Postgres, no LangGraph, no Docker, no paid vector database.
 
+**Live demo:** https://thrishok-rag-prod.hf.space
+
 ## How extraction works
 
 `extract.py` analyzes each PDF in five stages, then `ingest.py` chunks, embeds and stores it.
