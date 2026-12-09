@@ -49,11 +49,12 @@ rag-production-free/
 ├── app.py          # Gradio UI (entry point)
 ├── ingest.py       # CLI: PDF -> Pinecone
 ├── extract.py      # 5-stage document analysis
-├── chunk.py        # text splitter
+├── chunking.py     # text splitter
 ├── embed.py        # local sentence-transformers embeddings
-├── store.py        # small Pinecone wrapper
+├── store.py        # small Pinecone wrapper (documents + chat logs)
 ├── llm.py          # Groq text + vision client
 ├── rag.py          # retrieval + prompt + answer
+├── logs.py         # CLI: show recent Q&A turns
 ├── config.py       # settings from .env
 ├── requirements.txt
 └── data/
@@ -103,6 +104,21 @@ scores, tokens and latency.
 
 > `0.0.0.0` is a bind address, not a browser URL. For Hugging Face Spaces or
 > Docker, set `GRADIO_SERVER_NAME=0.0.0.0` and open the forwarded port.
+
+## Chat logs
+
+Every answered question is written to Pinecone under the `chat-logs`
+namespace — same index, separate namespace, so it never shows up in document
+retrieval. Vector ids start with the timestamp, which keeps turns ordered.
+
+```bash
+python logs.py        # last 10 turns
+python logs.py 50     # last 50
+```
+
+This is deliberate: a container's disk is wiped on every restart or rebuild,
+so a file-based log would disappear on Hugging Face Spaces. Pinecone keeps the
+history and lets you inspect it from any machine with the API key.
 
 ## Configuration
 
@@ -158,3 +174,7 @@ month, 5 indexes, `us-east-1` only. A 787-chunk document uses only a few MB.
 2. Add `GROQ_API_KEY` and `PINECONE_API_KEY` as Space secrets.
 3. Ingest the PDF once from your machine (the vectors live in Pinecone, not on the Space).
 4. HF Spaces auto-detects `app.py`.
+
+Free Gradio Spaces run on ZeroGPU, which refuses to boot an app without a
+`@spaces.GPU` function. `app.py` defines a never-called one for that reason,
+and `embed.py` pins the embedding model to CPU because ZeroGPU emulates CUDA.

@@ -7,6 +7,8 @@ The index is created automatically on first use. It must use the same number
 of dimensions as the embedding model (384 for BAAI/bge-small-en-v1.5).
 """
 
+from typing import Any
+
 from pinecone import NotFoundError, Pinecone, ServerlessSpec
 
 from config import settings
@@ -14,6 +16,31 @@ from config import settings
 # The Pinecone free tier only supports AWS us-east-1.
 CLOUD = "aws"
 REGION = "us-east-1"
+
+# Chat logs get their own namespace so they never show up in document search.
+CHAT_LOG_NAMESPACE = "chat-logs"
+
+
+def _log_metadata(entry: dict[str, Any]) -> dict[str, Any]:
+    """Flatten one Q&A turn. Pinecone metadata allows str, int, float, bool, list[str]."""
+    tokens = entry.get("tokens") or {}
+    return {
+        "timestamp": entry["timestamp"],
+        "question": entry["question"],
+        "answer": entry["answer"],
+        "model": entry["model"],
+        "latency_ms": int(entry["latency_ms"]),
+        "pages": [str(page) for page in entry.get("pages", [])],
+        "prompt_tokens": int(tokens.get("prompt", 0)),
+        "completion_tokens": int(tokens.get("completion", 0)),
+        "total_tokens": int(tokens.get("total", 0)),
+    }
+
+
+def _ids_in(page: Any) -> list[str]:
+    """The SDK yields either plain lists of ids or ListResponse objects."""
+    items = page if isinstance(page, (list, tuple)) else getattr(page, "vectors", [])
+    return [item if isinstance(item, str) else item.id for item in items]
 
 
 class Store:
@@ -75,8 +102,49 @@ class Store:
         return hits
 
     def count(self):
-        """How many chunks are currently stored."""
-        return self.index.describe_index_stats().total_vector_count
+        """How many document chunks are stored (chat logs are excluded)."""
+        stats = self.index.describe_index_stats()
+        by_namespace = getattr(stats, "namespaces", None) or {}
+        if by_namespace:
+            # The SDK names the default namespace "__default__", older ones use "".
+            summary = by_namespace.get("__default__") or by_namespace.get("")
+            return summary.vector_count if summary else 0
+        return stats.total_vector_count
+
+    def log_turn(self, embedding, entry):
+        """Save one Q&A turn in Pinecone so it survives restarts.
+
+        The id starts with the timestamp, which keeps the log ordered and makes
+        "newest first" a simple string sort.
+        """
+        vector = {
+            "id": f"{entry['timestamp']}-{entry['run_id'][:8]}",
+            "values": embedding,
+            "metadata": _log_metadata(entry),
+        }
+        try:
+            self.index.upsert(
+                vectors=[vector], namespace=CHAT_LOG_NAMESPACE, show_progress=False
+            )
+        except Exception:  # noqa: BLE001,S110 - logging must never break a chat
+            pass
+
+    def recent_logs(self, limit=20):
+        """Return the newest Q&A turns, newest first."""
+        ids: list[str] = []
+        for page in self.index.list(namespace=CHAT_LOG_NAMESPACE):
+            ids.extend(_ids_in(page))
+
+        newest = sorted(ids, reverse=True)[:limit]
+        if not newest:
+            return []
+
+        fetched = self.index.fetch(ids=newest, namespace=CHAT_LOG_NAMESPACE)
+        return [
+            dict(fetched.vectors[vector_id].metadata or {})
+            for vector_id in newest
+            if vector_id in fetched.vectors
+        ]
 
     def delete_pdf(self, pdf_name):
         """Remove every chunk that came from one PDF."""

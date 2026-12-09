@@ -34,7 +34,6 @@ class Settings(BaseSettings):
     pinecone_index_name: str = "rag-chunks"
 
     # --- Storage ---
-    log_dir: str = "./logs"
     extracted_dir: str = "./extracted_content"
 
     # --- Extraction ---
@@ -59,7 +58,7 @@ class Settings(BaseSettings):
     gradio_server_name: str = "0.0.0.0"
     gradio_server_port: int = 7860
 
-    @field_validator("log_dir", "extracted_dir", mode="after")
+    @field_validator("extracted_dir", mode="after")
     @classmethod
     def _resolve_path(cls, value: str) -> str:
         path = Path(value)

@@ -2,27 +2,15 @@
 
 from __future__ import annotations
 
-import json
 import time
 import uuid
-from pathlib import Path
+from datetime import datetime, timezone
 from typing import Any
 
 from config import settings
 from embed import embed_text
 from llm import chat
 from store import Store
-
-
-def _log_turn(entry: dict[str, Any]) -> None:
-    """Append one JSON line to logs/chat.jsonl. Never breaks a chat."""
-    try:
-        log_dir = Path(settings.log_dir)
-        log_dir.mkdir(parents=True, exist_ok=True)
-        with open(log_dir / "chat.jsonl", "a", encoding="utf-8") as handle:
-            handle.write(json.dumps(entry, ensure_ascii=False) + "\n")
-    except Exception:  # noqa: BLE001,S110 - logging must never break chat
-        pass
 
 
 def answer_question(question: str) -> dict[str, Any]:
@@ -42,7 +30,8 @@ def answer_question(question: str) -> dict[str, Any]:
             "latency_ms": 0,
         }
 
-    hits = store.search(embed_text(question), settings.top_k)
+    question_embedding = embed_text(question)
+    hits = store.search(question_embedding, settings.top_k)
 
     sources: list[dict[str, Any]] = []
     context_parts: list[str] = []
@@ -78,19 +67,18 @@ Answer:"""
     response = chat(prompt)
     latency_ms = int((time.time() - started) * 1000)
 
-    _log_turn(
+    store.log_turn(
+        question_embedding,
         {
             "run_id": run_id,
+            "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "question": question,
             "answer": response["answer"],
             "model": settings.groq_model_name,
             "tokens": response["usage"],
             "latency_ms": latency_ms,
-            "sources": [
-                {"page": s["page_number"], "similarity": s["similarity"]}
-                for s in sources
-            ],
-        }
+            "pages": [f"page {s['page_number']}" for s in sources],
+        },
     )
 
     return {

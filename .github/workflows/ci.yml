@@ -15,7 +15,7 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install ruff
-      - run: ruff check config.py extract.py chunk.py embed.py store.py llm.py rag.py ingest.py app.py
+      - run: ruff check .
 
   test:
     runs-on: ubuntu-latest
@@ -26,6 +26,6 @@ jobs:
           python-version: "3.11"
       - name: Install test dependencies
         run: |
-          pip install pytest pydantic pydantic-settings python-dotenv pymupdf langchain-text-splitters
+          pip install pytest pydantic pydantic-settings python-dotenv pymupdf langchain-text-splitters pinecone
       - name: Run tests
         run: pytest tests/ -v
