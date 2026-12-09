@@ -154,8 +154,8 @@ class Store:
             pass  # the index is empty, so there is nothing to delete
 
     def reset(self):
-        """Remove every chunk in the index."""
+        """Remove every document chunk (chat logs are kept)."""
         try:
-            self.index.delete(delete_all=True)
+            self.index.delete(delete_all=True, namespace="__default__")
         except NotFoundError:
             pass  # the index is already empty
