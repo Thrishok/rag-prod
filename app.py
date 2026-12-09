@@ -17,6 +17,17 @@ import gradio as gr
 from config import settings
 from rag import answer_question
 
+# Financial documents are intimidating to open-ended users, so the UI offers
+# a few questions the ingested report can actually answer.
+SAMPLE_QUESTIONS = [
+    "What did the FOMC decide about interest rates in 2023?",
+    "How did inflation and the labor market change during 2023?",
+    "What caused the March 2023 bank failures, and how did the Fed respond?",
+    "What financial stability risks did the Fed monitor in 2023?",
+    "What is the Fed's 2023 budget and what drives its costs?",
+    "How are the fees for the Fed's payment services set?",
+]
+
 try:
     import spaces
 except ImportError:  # the ZeroGPU runtime only exists on Hugging Face Spaces
@@ -85,18 +96,17 @@ def show_details(result: dict[str, Any] | None) -> str:
     return "\n".join(parts)
 
 
-with gr.Blocks(title="RAG Demo") as demo:
+with gr.Blocks(title="Federal Reserve Annual Report Q&A") as demo:
     gr.Markdown(
         """
-        # Document Q&A
+        # Federal Reserve Annual Report 2023 — Q&A
 
-        **Pipeline:** PyMuPDF + OCR + table extraction + image descriptions → Pinecone → BGE embeddings → Groq
+        Ask about the **Board of Governors' 2023 Annual Report to Congress**:
+        monetary policy, financial stability, bank supervision, payment services,
+        and consumer protection. Answers are grounded in the report and cite the
+        pages they come from.
 
-        Ingest a document first:
-
-        ```bash
-        python ingest.py data/sample_pdfs/your-file.pdf
-        ```
+        <sub>Pipeline: PyMuPDF + OCR + table extraction + image descriptions → Pinecone → BGE embeddings → Groq</sub>
         """
     )
 
@@ -105,11 +115,18 @@ with gr.Blocks(title="RAG Demo") as demo:
     with gr.Row():
         question = gr.Textbox(
             label="Question",
-            placeholder="Ask something about the ingested document...",
+            placeholder="e.g. What did the FOMC decide about interest rates in 2023?",
             lines=2,
             scale=8,
         )
         submit = gr.Button("Ask", variant="primary", scale=2)
+
+    gr.Examples(
+        examples=[[sample] for sample in SAMPLE_QUESTIONS],
+        inputs=[question],
+        label="Try a sample question",
+        examples_per_page=len(SAMPLE_QUESTIONS),
+    )
 
     with gr.Accordion("Retrieval details", open=False):
         details = gr.HTML()
